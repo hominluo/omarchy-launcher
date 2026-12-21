@@ -307,16 +307,16 @@ data in `…/support/`, their preferences in `~/.config/omarchy-launcher/prefs/`
 `setup.sh` registers `launcher url <uri>` as the handler for
 `omarchy-launcher://` links, and for nothing else (`raycast://` links are not
 ours; an older registration for them is removed). Because any web page can
-open such a link, a link may open a view or fill the search box but never
-runs anything by itself:
+open such a link, a link never runs anything, opens a view or searches by
+itself. Where it asks first, Cancel is the default:
 
 | Link | What happens |
 |---|---|
 | `omarchy-launcher://extensions/<owner>/<name>/<command>?arguments=<json>` | a confirmation card names the extension, the command and the arguments (matched against the ones the command declares); *Run* launches it, and Cancel is the default |
-| `omarchy-launcher://open?view=<id>&query=…` | a built-in view opens; a command that would execute something is only put in the search box |
+| `omarchy-launcher://open?view=<id>&query=…` | a confirmation card names the built-in view (and the search); a command that would execute something is only put in the search box |
 | `omarchy-launcher://quicklink/<id>?query=…` | a confirmation card shows the resolved URL |
-| `omarchy-launcher://script-commands/<text>` | the text is put in the search box |
-| `omarchy-launcher://oauth?state=…&code=…` | completes the authorization whose `state` the launcher minted |
+| `omarchy-launcher://script-commands/<text>` | a confirmation card shows the text, then it is put in the search box |
+| `omarchy-launcher://oauth?state=…&code=…` | completes the authorization whose `state` the launcher minted, within five minutes |
 | `omarchy-launcher://toggle`, `…://confetti` | toggle the window; a notification |
 
 OAuth: the redirect URL an extension advertises is
@@ -403,7 +403,8 @@ uptime -p
 
 Modes `silent`, `compact` (toast), `fullOutput` (streamed page), and `inline`
 (result shown as the row's subtitle) work; `argument1..3` become a form;
-`needsConfirmation` asks first. AppleScript scripts are listed as macOS-only.
+`needsConfirmation` asks first, and an `inline` script that sets it is never
+refreshed on its own: it runs only when you open its row. AppleScript scripts are listed as macOS-only.
 
 ## Files
 
@@ -469,7 +470,8 @@ the sidecar bridge, `bin/` helper scripts.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Not affiliated with Raycast; "Raycast" and the
+MIT — see [LICENSE](LICENSE); bundled packages are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not affiliated with Raycast; "Raycast" and the
 extension format belong to Raycast Technologies.
 
 ---

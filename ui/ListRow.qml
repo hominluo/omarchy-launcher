@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // One result row: icon, title, dimmed subtitle, and a right-aligned cluster
@@ -25,9 +26,9 @@ BorderSurface {
 
   property bool hasCursor: false
   property var iconResolver: null
-  property color foreground: Color.menu.text
-  property color selectedBackground: Color.menu.selectedBackground
-  property color selectedText: Color.menu.selectedText
+  property color foreground: Commons.Color.menu.text
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
   property var selectedBorderSpec: Border.none()
   property string fontFamily: Style.font.menuFamily
   property real horizontalInset: Style.space(8)

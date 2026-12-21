@@ -72,7 +72,7 @@ BuiltinHost {
         id: "script:" + sc.path,
         kind: "script",
         title: h.title,
-        subtitle: sc.macOnly ? "macOS only" : (inline ? inline.text : (h.description || h.packageName)),
+        subtitle: sc.macOnly ? "macOS only" : (inline ? inline.text : (h.mode === "inline" && h.needsConfirmation ? "Asks before running" : (h.description || h.packageName))),
         keywords: [h.packageName, h.description, "script"],
         aliases: [], baseAliases: [],
         icon: iconFor(sc),
@@ -254,10 +254,11 @@ BuiltinHost {
   }
 
   // Inline scripts refresh while the launcher is open, respecting refreshTime.
+  // Only those that may run unasked: see refreshesItself().
   function refreshInline() {
     for (var i = 0; i < host.scripts.length; i++) {
       var sc = host.scripts[i]
-      if (sc.header.mode !== "inline" || sc.macOnly) continue
+      if (sc.macOnly || !Scripts.refreshesItself(sc.header)) continue
       var last = host.inlineResults[sc.path]
       var due = !last || (Date.now() - last.at) >= Math.max(10, sc.header.refreshTime || 60) * 1000
       if (due && !runner.running) { runner.mode = "inline"; runner.title = sc.header.title; runner.path = sc.path; startRunner(sc, {}) }

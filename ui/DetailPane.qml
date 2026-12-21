@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "../lib/ViewModel.js" as VM
 
 // Markdown detail plus an optional metadata column, used both as the right
@@ -11,7 +12,7 @@ Item {
   property var service: null
   property var metadata: []
   property bool isLoading: false
-  property color foreground: Color.menu.text
+  property color foreground: Commons.Color.menu.text
   property string fontFamily: Style.font.menuFamily
   property real padding: Style.space(14)
 
@@ -58,7 +59,7 @@ Item {
         color: pane.foreground
         font.family: pane.fontFamily
         font.pixelSize: Style.font.body
-        linkColor: Color.accent
+        linkColor: Commons.Color.accent
         onLinkActivated: function(link) { if (!pane.service || !pane.service.openExternal(link, "")) console.warn("launcher: blocked link", String(link).slice(0, 120)) }
       }
 
@@ -112,7 +113,7 @@ Item {
                 if (v && typeof v === "object") v = v.value
                 return String(v === undefined || v === null ? "" : v)
               }
-              color: meta.kind === "link" ? Color.accent : pane.foreground
+              color: meta.kind === "link" ? Commons.Color.accent : pane.foreground
               elide: Text.ElideRight
               font.family: pane.fontFamily
               font.pixelSize: Style.font.bodySmall

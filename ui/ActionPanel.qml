@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "../lib/Score.js" as Score
 
@@ -13,10 +14,10 @@ Item {
   property var spec: null                // normalized ActionPanel { title, sections }
   property string filterText: ""
   property int selectedIndex: 0
-  property color background: Color.menu.background
-  property color foreground: Color.menu.text
-  property color selectedBackground: Color.menu.selectedBackground
-  property color selectedText: Color.menu.selectedText
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
   property color scrim: "transparent"
   property var borderSpec: Border.none()
   property string fontFamily: Style.font.menuFamily
@@ -222,7 +223,7 @@ Item {
           anchors.rightMargin: Style.space(8)
           anchors.verticalCenter: parent.verticalCenter
           text: row.title
-          color: row.style === "destructive" ? Color.urgent : (row.hasCursor ? panel.selectedText : panel.foreground)
+          color: row.style === "destructive" ? Commons.Color.urgent : (row.hasCursor ? panel.selectedText : panel.foreground)
           elide: Text.ElideRight
           font.family: panel.fontFamily
           font.pixelSize: Style.font.body

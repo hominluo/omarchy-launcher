@@ -53,14 +53,14 @@ test("user overrides merge over defaults", () => {
   assert.deepEqual(M.pathFor(m.items, "x.y"), ["X"])
 })
 
-test("rootChildren lists the 10 shipped root entries in file order", () => {
+test("rootChildren lists the shipped root entries in file order", () => {
   const m = shipped()
   if (!m) return
   const ids = M.rootChildren(m.items, m.order).map((e) => e.id)
-  assert.equal(ids.length, 10)
+  assert.ok(ids.length > 5, "the count is Omarchy's to change")
   assert.equal(ids[0], "apps")
   assert.equal(ids[ids.length - 1], "system")
-  assert.ok(ids.includes("learn") && ids.includes("about"))
+  assert.ok(ids.includes("learn") && ids.includes("setup"))
 })
 
 test("categorySubtitle previews the first children with an ellipsis", () => {

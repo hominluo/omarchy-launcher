@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Renders a normalized form view: labelled fields down the page, keyboard
@@ -15,8 +16,8 @@ Item {
   property var view: null
   property var values: ({})
   property int focusedIndex: -1
-  property color foreground: Color.menu.text
-  property color background: Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color background: Commons.Color.menu.background
   property string fontFamily: Style.font.menuFamily
   readonly property real labelWidth: Math.round(width * 0.28)
   readonly property bool empty: false
@@ -206,7 +207,7 @@ Item {
             x: pane.labelWidth
             width: loader.width
             text: String(row.field.error || "")
-            color: Color.urgent
+            color: Commons.Color.urgent
             font.family: pane.fontFamily
             font.pixelSize: Style.font.caption
             wrapMode: Text.Wrap
@@ -263,8 +264,8 @@ Item {
       width: parent ? parent.width : 200
       height: Math.max(Style.space(96), Math.min(Style.space(220), area.contentHeight + Style.space(20)))
       radius: Style.cornerRadius
-      color: Style.controlFill(area.activeFocus, false, pane.foreground, Color.accent)
-      borderSpec: Border.controlSpec(area.activeFocus ? "focus" : "normal", pane.foreground, Color.accent)
+      color: Style.controlFill(area.activeFocus, false, pane.foreground, Commons.Color.accent)
+      borderSpec: Border.controlSpec(area.activeFocus ? "focus" : "normal", pane.foreground, Commons.Color.accent)
       QQC.TextArea {
         id: area
         anchors.fill: parent
@@ -275,7 +276,7 @@ Item {
         placeholderTextColor: Util.alpha(pane.foreground, 0.4)
         font.family: pane.fontFamily
         font.pixelSize: Style.font.body
-        selectionColor: Style.selectionFillFor(pane.foreground, Color.accent)
+        selectionColor: Style.selectionFillFor(pane.foreground, Commons.Color.accent)
         selectedTextColor: pane.foreground
         background: Item {}
         text: pane.values[areaFrame.field.id] !== undefined ? String(pane.values[areaFrame.field.id]) : ""
@@ -310,8 +311,8 @@ Item {
         BorderSurface {
           width: Style.space(18); height: Style.space(18)
           radius: Math.min(Style.cornerRadius, Style.space(4))
-          color: check.checked ? Color.accent : Style.controlFill(check.activeFocus, false, pane.foreground, Color.accent)
-          borderSpec: Border.controlSpec(check.activeFocus ? "focus" : "normal", pane.foreground, Color.accent)
+          color: check.checked ? Commons.Color.accent : Style.controlFill(check.activeFocus, false, pane.foreground, Commons.Color.accent)
+          borderSpec: Border.controlSpec(check.activeFocus ? "focus" : "normal", pane.foreground, Commons.Color.accent)
           anchors.verticalCenter: parent.verticalCenter
           Text { anchors.centerIn: parent; visible: check.checked; text: "󰄬"; color: pane.background; font.family: pane.fontFamily; font.pixelSize: Style.font.bodySmall }
         }

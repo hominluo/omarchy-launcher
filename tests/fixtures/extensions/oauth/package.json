@@ -1,0 +1,2 @@
+{ "name": "oauth", "title": "OAuth (test)", "description": "Starts a browser sign-in nobody finishes", "author": "test",
+  "commands": [ { "name": "abandoned", "title": "Abandoned Sign-in", "mode": "no-view" } ] }

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Floating Notes: a small always-on-top markdown notepad that survives the
@@ -30,8 +31,8 @@ PanelWindow {
   implicitWidth: Style.space(400)
   implicitHeight: Style.space(320)
 
-  property color background: Color.menu.background
-  property color foreground: Color.menu.text
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
   property string fontFamily: Style.font.menuFamily
 
   function show(id, title) {
@@ -65,7 +66,7 @@ PanelWindow {
     anchors.fill: parent
     radius: Style.cornerRadius
     color: win.background
-    borderSpec: Border.surfaceSpec("menu", "border", Color.menu.border, Math.max(1, Style.space(2)))
+    borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(2)))
 
     Item {
       id: header
@@ -145,7 +146,7 @@ PanelWindow {
         placeholderTextColor: Util.alpha(win.foreground, 0.4)
         font.family: win.fontFamily
         font.pixelSize: Style.font.body
-        selectionColor: Style.selectionFillFor(win.foreground, Color.accent)
+        selectionColor: Style.selectionFillFor(win.foreground, Commons.Color.accent)
         selectedTextColor: win.foreground
         background: Item {}
         onTextChanged: if (activeFocus) { win.dirty = true; saveTimer.restart() }
@@ -166,7 +167,7 @@ PanelWindow {
         color: win.foreground
         font.family: win.fontFamily
         font.pixelSize: Style.font.body
-        linkColor: Color.accent
+        linkColor: Commons.Color.accent
         onLinkActivated: function(link) { Qt.openUrlExternally(link) }
       }
     }

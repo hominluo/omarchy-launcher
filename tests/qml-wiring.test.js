@@ -51,3 +51,29 @@ test("the shell builtin runs the typed command through lib/Shell.js", () => {
   assert.match(body(cmd, "function runSilent(cmd)"), /runner\.command = Shell\.silentArgs\(cmd\)/)
   assert.doesNotMatch(cmd, /2>&1 \| head -c 20000"/, "the command text is no longer spliced")
 })
+
+test("the automatic refresh skips scripts that ask first", () => {
+  const scripts = read("builtins/Scripts.qml")
+  assert.match(body(scripts, "function refreshInline()"), /!Scripts\.refreshesItself\(sc\.header\)\) continue/)
+  // The other callers of execute() are behind the prompt.
+  assert.equal(scripts.match(/self\.execute\(sc, args\)/g).length, 2)
+  assert.equal(scripts.match(/needsConfirmation\) (\{\s*)?host\.confirm\(/g).length, 2)
+})
+
+test("a link asks before a view opens or a search runs", () => {
+  const service = read("Service.qml")
+  const byId = body(service, "function runCommandIdFromUrl(commandId, win, args)")
+  assert.match(byId, /root\.confirmLinkView\(/)
+  assert.doesNotMatch(byId, /root\.runCommandId\(/, "no view opens directly")
+  assert.match(body(service, "function openFromUrl(payload, win)"), /root\.confirmLinkSearch\(/)
+  for (const fn of ["function confirmLinkSearch(query, win)", "function confirmLinkView(entry, query, win)"])
+    assert.match(body(service, fn), /win\.confirm\([\s\S]*defaultCancel: true/)
+  const summon = body(read("ui/LauncherWindow.qml"), "function summon(payload)")
+  assert.match(summon, /payload\.menu === undefined && !fromLink \?/, "a link's query is not searched before the prompt")
+  assert.match(summon, /if \(fromLink\) \{[\s\S]*?openFromUrl\(payload, panel\)\n\s*return/)
+})
+
+test("a session's sign-in waiters go with it", () => {
+  const host = read("ext/ExtensionHost.qml")
+  assert.match(body(host, "function endSession(sid, reason)"), /OAuthWaiters\.removeSession\(host\.oauthWaiters, sid\)/)
+})

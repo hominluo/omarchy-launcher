@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "../lib/ViewModel.js" as VM
 
@@ -11,10 +12,10 @@ Item {
   property var view: null
   property string filterText: ""
   property var iconResolver: null
-  property color foreground: Color.menu.text
-  property color background: Color.menu.background
-  property color selectedBackground: Color.menu.selectedBackground
-  property color selectedText: Color.menu.selectedText
+  property color foreground: Commons.Color.menu.text
+  property color background: Commons.Color.menu.background
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
   property var selectedBorderSpec: Border.none()
   property string fontFamily: Style.font.menuFamily
   property real rowHeight: Style.space(40)

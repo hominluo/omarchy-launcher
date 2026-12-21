@@ -8,8 +8,14 @@ const readline = require("node:readline")
 
 const BUNDLE = path.resolve(__dirname, "..", "runtime", "ext-host.js")
 
+// opts.env: extra environment; opts.unanswered: requests the shell never
+// answers; opts.home: files to write under the throwaway HOME, by path.
 function startHost(opts = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "ext-host-test-"))
+  for (const [rel, text] of Object.entries(opts.home || {})) {
+    fs.mkdirSync(path.dirname(path.join(home, rel)), { recursive: true })
+    fs.writeFileSync(path.join(home, rel), text)
+  }
   const child = spawn(process.execPath, [BUNDLE], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, HOME: home, ...(opts.env || {}) } })
   const rl = readline.createInterface({ input: child.stdout })
   const frames = []
@@ -31,7 +37,7 @@ function startHost(opts = {}) {
     if (msg.id !== undefined && msg.method === undefined && pending.has(msg.id)) {
       const p = pending.get(msg.id); pending.delete(msg.id)
       if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result)
-    } else if (msg.method && msg.id !== undefined) {
+    } else if (msg.method && msg.id !== undefined && !(opts.unanswered || []).includes(msg.method)) {
       send({ jsonrpc: "2.0", id: msg.id, result: msg.method === "ui.pushView" ? { view: "v9" } : { ok: true } })
     }
     for (const w of waiters.slice()) if (w.test(msg)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(msg) }

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "../lib/ViewModel.js" as VM
 
@@ -28,14 +29,14 @@ PanelWindow {
 
   // ------------------------------------------------------------- theme
 
-  property color background: Color.menu.background
-  property color foreground: Color.menu.text
-  property color border: Color.menu.border
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color border: Commons.Color.menu.border
   property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
-  property color scrim: Color.menu.scrim
-  property color selectedBackground: Color.menu.selectedBackground
-  property color selectedText: Color.menu.selectedText
-  property color selectedBorder: Color.menu.selectedBorder
+  property color scrim: Commons.Color.menu.scrim
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
+  property color selectedBorder: Commons.Color.menu.selectedBorder
   property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", selectedBorder, 0)
   readonly property int cornerRadius: Style.cornerRadius
   property string fontFamily: Style.font.menuFamily
@@ -94,7 +95,9 @@ PanelWindow {
     if (panel.service && typeof panel.service.onWindowOpened === "function") panel.service.onWindowOpened()
 
     // A query travels with the menu payload into that level, not the root.
-    var query = payload && payload.query && payload.menu === undefined ? String(payload.query) : ""
+    // A link's query goes through the gate below: searching lists files.
+    var fromLink = payload && payload.origin === "url"
+    var query = payload && payload.query && payload.menu === undefined && !fromLink ? String(payload.query) : ""
     actionPanel.close()
     toast.hide()
     panel.confirmOpen = false
@@ -109,10 +112,10 @@ PanelWindow {
     Qt.callLater(function() { searchBar.focusInput() })
 
     // A payload from an omarchy-launcher:// link (any web page can send
-    // one) is routed through the service's gate: it may open a view or
-    // prefill a query, and must ask before anything runs.
-    if (payload && payload.origin === "url" && (payload.extension || payload.command) && panel.service && typeof panel.service.openFromUrl === "function") {
-      panel.service.openFromUrl(payload, panel)
+    // one) is routed through the service's gate, which asks before a view
+    // opens, a search runs or anything launches. It never falls through.
+    if (fromLink) {
+      if (panel.service && typeof panel.service.openFromUrl === "function") panel.service.openFromUrl(payload, panel)
       return
     }
     if (payload && payload.extension && panel.service) {

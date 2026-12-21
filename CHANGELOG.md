@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.6 — 2026-12-20
+
+Marketplace review fixes and Qt 6.12.
+
+- An inline script with `@raycast.needsConfirmation true` is no longer run by
+  the automatic refresh, which starts on discovery and whenever the launcher
+  opens. It runs only from its row, after the prompt. An inline script with a
+  required argument is not refreshed either.
+- An `omarchy-launcher://` link asks before it opens a built-in view or
+  searches. Clipboard history, notes, file matches and process arguments used
+  to appear on screen as soon as a web page opened the link.
+- An extension's browser sign-in ends after five minutes, as intended. The
+  timeout was passed along and never started, and the launcher kept waiting
+  for the callback after the extension had closed.
+- Reading an AI provider's answer is bounded: one event at 1 MiB, one response
+  at 64 MiB. A body with no event boundary used to grow in memory without
+  limit. Events separated by CRLF are now understood too.
+- `THIRD_PARTY_NOTICES.md` carries the licenses of the React packages bundled
+  in `runtime/vendor.js`, and the bundle keeps their license comments.
+- The bar widget lays itself out on a left or right bar.
+- Qt 6.12 (Omarchy 4.5 and later) has a `Color` type of its own that can hide
+  the shell's palette. The plugin now names the palette as `Commons.Color`.
+
 ## 1.0.5 — 2026-11-16
 
 Icon quality fix.

@@ -1079,13 +1079,30 @@ Item {
   // ---- links from outside -------------------------------------------------
   // A payload tagged origin:"url" came from an omarchy-launcher:// link, which
   // any web page can hand us. Nothing with a side effect runs on that say-so
-  // alone: extension launches and quicklinks ask first, views merely open,
-  // and catalog commands are only put in the search box.
+  // alone, and nothing personal is put on screen: extension launches,
+  // quicklinks, built-in views (clipboard, notes, files, processes…) and
+  // searches (which list matching files) all ask first, with Cancel as the
+  // default. Catalog commands are only put in the search box.
   function openFromUrl(payload, win) {
     if (payload.extension) { root.confirmExtensionLaunch(String(payload.extension), String(payload.command || ""), payload, win); return }
     var id = String(payload.command || "")
     if (id.indexOf("ql:") === 0) { root.confirmQuicklink(id.slice(3), payload.arguments && payload.arguments.query, win); return }
     if (id !== "") root.runCommandIdFromUrl(id, win, { query: payload.query })
+    else if (payload.query) root.confirmLinkSearch(String(payload.query), win)
+  }
+
+  function confirmLinkSearch(query, win) {
+    if (!win) return
+    var q = query.slice(0, 4096)
+    win.confirm("Search for \u201c" + q.slice(0, 200) + "\u201d?\nOpened from a link. Results can show your files.", "Search", function() { win.setSearchText(q) }, { defaultCancel: true })
+  }
+
+  function confirmLinkView(entry, query, win) {
+    if (!win) return
+    var q = String(query || "").slice(0, 4096)
+    var message = "Open " + String(entry.title || entry.id) + "?\nOpened from a link. The view can show personal content on this screen."
+    if (q !== "") message += "\nSearch: " + q.slice(0, 200)
+    win.confirm(message, "Open", function() { root.runCommandId(entry.id, win, q !== "" ? { query: q } : {}) }, { defaultCancel: true })
   }
 
   // The manifest's argument list is the schema: unknown keys are dropped,
@@ -1136,7 +1153,7 @@ Item {
     if (entry.kind === "extension") { root.confirmExtensionLaunch(entry.extension.id, entry.command.name, { arguments: {} }, win); return }
     if (entry.kind === "quicklink") { root.confirmQuicklink(String(entry.id).slice(3), args && args.query, win); return }
     var raw = entry.raw
-    if (raw && raw.handler && raw.urlOpen !== false && root.handlers[raw.handler]) { root.runCommandId(entry.id, win, args && args.query ? { query: String(args.query) } : {}); return }
+    if (raw && raw.handler && raw.urlOpen !== false && root.handlers[raw.handler]) { root.confirmLinkView(entry, args && args.query, win); return }
     // A command that executes something (system commands, window actions,
     // apps, scripts): show it, do not run it.
     if (win) { win.setSearchText(String(entry.title || "")); win.showToast({ style: "success", title: "Press Enter to run " + String(entry.title || "") }) }

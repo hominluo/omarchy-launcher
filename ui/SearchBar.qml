@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui as Kit
 
 // The top search field. A real text input (not a hand-rolled key
@@ -12,7 +13,7 @@ Item {
 
   property alias text: field.text
   property string placeholder: "Search…"
-  property color foreground: Color.menu.text
+  property color foreground: Commons.Color.menu.text
   property string fontFamily: Style.font.menuFamily
   property bool loading: false
   // function(event) -> bool; return true to swallow the key.
@@ -68,7 +69,7 @@ Item {
     color: bar.foreground
     font.family: bar.fontFamily
     font.pixelSize: Style.font.heading
-    selectionColor: Style.selectionFillFor(bar.foreground, Color.accent)
+    selectionColor: Style.selectionFillFor(bar.foreground, Commons.Color.accent)
     selectedTextColor: bar.foreground
     background: Item {}
     leftPadding: 0
@@ -112,7 +113,7 @@ Item {
       id: runner
       width: parent.width * 0.25
       height: parent.height
-      color: Color.accent
+      color: Commons.Color.accent
       opacity: 0.8
       SequentialAnimation on x {
         running: bar.loading

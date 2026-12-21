@@ -376,7 +376,14 @@ export const OAuth: any = {
     }
     async authorize(request: any) {
       const client = getClient()
-      const res = await client.request("oauth.authorize", { s: client.sessionId, url: request.toURL ? request.toURL() : String(request.url), state: request.state, providerName: this.providerName, providerIcon: this.providerIcon || null, description: this.description }, 5 * 60 * 1000)
+      let res: any
+      try {
+        res = await client.request("oauth.authorize", { s: client.sessionId, url: request.toURL ? request.toURL() : String(request.url), state: request.state, providerName: this.providerName, providerIcon: this.providerIcon || null, description: this.description }, 5 * 60 * 1000)
+      } catch (e: any) {
+        if (!e || e.code !== "timeout") throw e
+        client.notify("oauth.cancel", { state: request.state })
+        throw new Error("Sign-in timed out")
+      }
       if (!res || !res.code) throw new Error("Authorization was cancelled")
       return { authorizationCode: String(res.code) }
     }

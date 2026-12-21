@@ -14,3 +14,13 @@ for (const pkg of ["cli", "ext-host"]) {
     assert.equal(r.status, 0, r.stdout + r.stderr)
   })
 }
+
+test("the bundled React packages ship with their notices", () => {
+  const root = path.join(__dirname, "..")
+  const vendor = fs.readFileSync(path.join(root, "runtime", "vendor.js"), "utf8")
+  assert.match(vendor, /Copyright \(c\) Meta Platforms/)
+  const notices = fs.readFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), "utf8")
+  const { dependencies } = JSON.parse(fs.readFileSync(path.join(root, "packages", "ext-host", "package.json"), "utf8"))
+  for (const [name, version] of Object.entries(dependencies)) assert.ok(notices.includes(`| ${version} |`) && notices.includes(name), name)
+  assert.match(notices, /Permission is hereby granted, free of charge/)
+})

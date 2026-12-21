@@ -1,12 +1,13 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // A small rounded key label, e.g. "↵" or "⌃K", for the status bar and the
 // action panel.
 Rectangle {
   id: root
   property string text: ""
-  property color foreground: Color.menu.text
+  property color foreground: Commons.Color.menu.text
   property string fontFamily: Style.font.menuFamily
 
   implicitWidth: Math.max(label.implicitWidth + Style.space(10), Style.space(20))

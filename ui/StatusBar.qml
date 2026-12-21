@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // Bottom strip: what is open on the left, the primary action and the
 // action-panel hint on the right, Raycast style.
@@ -12,7 +13,7 @@ Item {
   property bool primaryVisible: true
   property bool leadingVisible: true
   property bool actionsVisible: true
-  property color foreground: Color.menu.text
+  property color foreground: Commons.Color.menu.text
   property string fontFamily: Style.font.menuFamily
 
   signal actionsClicked()

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 
 // Renders any icon spec from lib/ViewModel.js iconSpec():
 //   app   -> themed application icon via the shell's app library
@@ -16,7 +17,7 @@ Item {
   property var iconResolver: null
   // Where the sidecar cached a remote image, once it has; "" until then.
   property string remotePath: ""
-  property color foreground: Color.menu.text
+  property color foreground: Commons.Color.menu.text
   property string fontFamily: Style.font.menuFamily
   property real size: Style.space(22)
 

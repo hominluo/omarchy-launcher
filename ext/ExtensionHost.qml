@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "../lib/OAuthWaiters.js" as OAuthWaiters
 
 // Owns the Node sidecar that runs Raycast extensions (runtime/ext-host.js):
 // spawns it on first use, speaks NDJSON JSON-RPC over stdio, and turns its
@@ -319,6 +320,7 @@ Item {
     var next = ({})
     for (var k in host.sessions) if (k !== sid) next[k] = host.sessions[k]
     host.sessions = next
+    host.oauthWaiters = OAuthWaiters.removeSession(host.oauthWaiters, sid)
     sess.ended = true
     host.notify("manager.unload", { s: sid })
     if (host.liveSessions === 0) idleTimer.restart()
@@ -380,6 +382,12 @@ Item {
           primaryAction: p.primaryAction ? { title: p.primaryAction.title, run: function() { sess.toastAction(p.primaryAction.id) } } : null })
         return
       case "ui.toast.hide": if (sess && sess.panel) sess.panel.hideToast(); return
+      case "oauth.cancel": {
+        var cancelled = String(p.state || "")
+        if (sess && OAuthWaiters.has(host.oauthWaiters, cancelled) && host.oauthWaiters[cancelled].sessionId === sess.sessionId)
+          host.oauthWaiters = OAuthWaiters.remove(host.oauthWaiters, cancelled)
+        return
+      }
       case "ui.hud":
         if (sess && sess.panel) sess.panel.dismiss()
         Quickshell.execDetached(["omarchy-shell", "osd", "show", JSON.stringify({ icon: "󱓞", message: String(p.text || "").slice(0, 200), duration: 1800 })])
@@ -479,7 +487,8 @@ Item {
         var st = String(p.state || "")
         if (!/^[A-Za-z0-9_-]{8,256}$/.test(st)) throw new Error("oauth state missing")
         if (!/^https:\/\//i.test(String(p.url || ""))) throw new Error("the authorization URL must be https")
-        oauthWaiters[st] = id
+        if (OAuthWaiters.has(host.oauthWaiters, st)) throw new Error("oauth state already in use")
+        host.oauthWaiters = OAuthWaiters.add(host.oauthWaiters, st, id, sess.sessionId, Date.now())
         Quickshell.execDetached(["xdg-open", String(p.url)])
         sess.panel.showToast({ style: "animated", title: "Waiting for " + (p.providerName || "the browser") + "…", message: "Finish signing in, then return here" })
         return undefined
@@ -491,15 +500,27 @@ Item {
     }
   }
 
+  // An abandoned browser sign-in ends: when its time is up, when the sidecar
+  // gives up on it, and with the session that asked for it.
   property var oauthWaiters: ({})
+  Timer {
+    interval: 5000
+    repeat: true
+    running: Object.keys(host.oauthWaiters).length > 0
+    onTriggered: {
+      var late = OAuthWaiters.expired(host.oauthWaiters, Date.now())
+      for (var i = 0; i < late.length; i++) {
+        var waiter = host.oauthWaiters[late[i]]
+        host.oauthWaiters = OAuthWaiters.remove(host.oauthWaiters, late[i])
+        host.replyError(waiter.id, "Sign-in timed out")
+      }
+    }
+  }
   function oauthCallback(params) {
     var state = String(params && params.state || "")
-    if (state === "") return false
-    var id = oauthWaiters[state]
-    if (id === undefined) return false
-    var next = ({})
-    for (var k in oauthWaiters) if (k !== state) next[k] = oauthWaiters[k]
-    oauthWaiters = next
+    if (state === "" || !OAuthWaiters.has(host.oauthWaiters, state)) return false
+    var id = host.oauthWaiters[state].id
+    host.oauthWaiters = OAuthWaiters.remove(host.oauthWaiters, state)
     if (params.error) host.replyError(id, String(params.error))
     else host.reply(id, { code: String(params.code || "") })
     return true

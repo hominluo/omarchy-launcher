@@ -2033,7 +2033,14 @@ var init_services = __esm({
         }
         async authorize(request) {
           const client2 = getClient();
-          const res = await client2.request("oauth.authorize", { s: client2.sessionId, url: request.toURL ? request.toURL() : String(request.url), state: request.state, providerName: this.providerName, providerIcon: this.providerIcon || null, description: this.description }, 5 * 60 * 1e3);
+          let res;
+          try {
+            res = await client2.request("oauth.authorize", { s: client2.sessionId, url: request.toURL ? request.toURL() : String(request.url), state: request.state, providerName: this.providerName, providerIcon: this.providerIcon || null, description: this.description }, 5 * 60 * 1e3);
+          } catch (e) {
+            if (!e || e.code !== "timeout") throw e;
+            client2.notify("oauth.cancel", { state: request.state });
+            throw new Error("Sign-in timed out");
+          }
           if (!res || !res.code) throw new Error("Authorization was cancelled");
           return { authorizationCode: String(res.code) };
         }
@@ -2186,10 +2193,21 @@ function runWorker(data) {
   const log = (line) => port.postMessage({ type: "log", line });
   const client2 = {
     sessionId: sid,
-    request(method, params) {
+    // Most requests wait for as long as the session lives (a pushed view, an
+    // alert the user has not answered); one that passes a timeout ends with it.
+    request(method, params, timeoutMs) {
       const id = `${sid}:${++nextId}`;
       return new Promise((resolve2, reject) => {
-        pending.set(id, { resolve: resolve2, reject });
+        const timer = timeoutMs ? setTimeout(() => {
+          if (pending.delete(id)) reject(Object.assign(new Error(`timeout: ${method}`), { code: "timeout" }));
+        }, timeoutMs) : void 0;
+        pending.set(id, { resolve: (v) => {
+          clearTimeout(timer);
+          resolve2(v);
+        }, reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        } });
         post({ jsonrpc: "2.0", id, method, params: { s: sid, ...params || {} } });
       });
     },
@@ -2652,26 +2670,61 @@ async function* stream(messages, options = {}) {
   else if (r.provider === "ollama") yield* ollama(messages, r.model, r.config, temp, options);
   else yield* openai(messages, r.model, r.config, temp, options);
 }
-async function* sse(res) {
+var MAX_EVENT = 1024 * 1024;
+var MAX_RESPONSE = 64 * 1024 * 1024;
+var MAX_ERROR_BODY = 4096;
+async function* pieces(res, separator) {
   if (!res.body) return;
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let idx;
-    while ((idx = buffer.indexOf("\n\n")) >= 0) {
-      const chunk = buffer.slice(0, idx);
-      buffer = buffer.slice(idx + 2);
-      let event = "message", data = "";
-      for (const line of chunk.split("\n")) {
-        if (line.startsWith("event:")) event = line.slice(6).trim();
-        else if (line.startsWith("data:")) data += (data ? "\n" : "") + line.slice(5).trim();
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE) throw new Error("AI provider response is too large");
+      buffer += decoder.decode(value, { stream: true });
+      let m;
+      while (m = separator.exec(buffer)) {
+        const piece = buffer.slice(0, m.index);
+        buffer = buffer.slice(m.index + m[0].length);
+        yield piece;
       }
-      if (data) yield { event, data };
+      if (buffer.length > MAX_EVENT) throw new Error("AI provider sent an event that is too large");
     }
+  } finally {
+    reader.cancel().catch(() => {
+    });
+  }
+}
+async function errorText(res) {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    while (text.length < MAX_ERROR_BODY) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value.subarray(0, MAX_ERROR_BODY), { stream: true });
+    }
+  } catch {
+  } finally {
+    reader.cancel().catch(() => {
+    });
+  }
+  return text.slice(0, 300);
+}
+async function* sse(res) {
+  for await (const chunk of pieces(res, /\r?\n\r?\n/)) {
+    let event = "message", data = "";
+    for (const line of chunk.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data += (data ? "\n" : "") + line.slice(5).trim();
+    }
+    if (data) yield { event, data };
   }
 }
 async function* anthropic(messages, model, cfg, temp, options) {
@@ -2685,7 +2738,7 @@ async function* anthropic(messages, model, cfg, temp, options) {
     headers: { "content-type": "application/json", "x-api-key": String(cfg.apiKey), "anthropic-version": "2023-06-01" },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${await errorText(res)}`);
   for await (const ev of sse(res)) {
     if (ev.event === "content_block_delta") {
       try {
@@ -2693,7 +2746,7 @@ async function* anthropic(messages, model, cfg, temp, options) {
         if (d.delta && d.delta.type === "text_delta" && d.delta.text) yield String(d.delta.text);
       } catch {
       }
-    } else if (ev.event === "error") throw new Error("Anthropic stream error: " + ev.data);
+    } else if (ev.event === "error") throw new Error("Anthropic stream error: " + ev.data.slice(0, 300));
   }
 }
 async function* openai(messages, model, cfg, temp, options) {
@@ -2706,7 +2759,7 @@ async function* openai(messages, model, cfg, temp, options) {
     headers: { "content-type": "application/json", "authorization": "Bearer " + String(cfg.apiKey || "") },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`OpenAI-compatible API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new Error(`OpenAI-compatible API ${res.status}: ${await errorText(res)}`);
   for await (const ev of sse(res)) {
     if (ev.data === "[DONE]") break;
     try {
@@ -2722,26 +2775,18 @@ async function* ollama(messages, model, cfg, temp, options) {
   const body = { model, stream: true, messages: msgs };
   if (temp !== void 0) body.options = { temperature: temp };
   const res = await fetch((cfg.baseUrl || "http://localhost:11434").replace(/\/$/, "") + "/api/chat", { method: "POST", signal: options.signal, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let idx;
-    while ((idx = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, idx).trim();
-      buffer = buffer.slice(idx + 1);
-      if (!line) continue;
-      try {
-        const d = JSON.parse(line);
-        if (d.message && d.message.content) yield String(d.message.content);
-        if (d.done) return;
-      } catch {
-      }
+  if (!res.ok) throw new Error(`Ollama ${res.status}: ${await errorText(res)}`);
+  for await (const piece of pieces(res, /\n/)) {
+    const line = piece.trim();
+    if (!line) continue;
+    let d;
+    try {
+      d = JSON.parse(line);
+    } catch {
+      continue;
     }
+    if (d.message && d.message.content) yield String(d.message.content);
+    if (d.done) return;
   }
 }
 

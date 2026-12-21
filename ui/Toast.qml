@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // Status-bar toast: replaces the left side of the status bar while shown,
 // like Raycast. style: "animated" (spinner) | "success" | "failure".
@@ -9,7 +10,7 @@ Item {
   property string style: "success"
   property string title: ""
   property string message: ""
-  property color foreground: Color.menu.text
+  property color foreground: Commons.Color.menu.text
   property string fontFamily: Style.font.menuFamily
 
   function show(spec) {
@@ -42,7 +43,7 @@ Item {
         anchors.centerIn: parent
         visible: toast.style !== "animated"
         text: toast.style === "failure" ? "󰅙" : "󰄴"
-        color: toast.style === "failure" ? Color.urgent : Color.accent
+        color: toast.style === "failure" ? Commons.Color.urgent : Commons.Color.accent
         font.family: toast.fontFamily
         font.pixelSize: Style.font.title
         textFormat: Text.PlainText
@@ -54,7 +55,7 @@ Item {
         property int frame: 0
         readonly property var frames: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
         text: frames[frame]
-        color: Color.accent
+        color: Commons.Color.accent
         font.family: toast.fontFamily
         font.pixelSize: Style.font.title
         textFormat: Text.PlainText

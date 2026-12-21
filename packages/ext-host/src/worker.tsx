@@ -25,10 +25,13 @@ export function runWorker(data: { load: LoadParams; host: any }) {
 
   const client: SessionClient = {
     sessionId: sid,
-    request(method, params) {
+    // Most requests wait for as long as the session lives (a pushed view, an
+    // alert the user has not answered); one that passes a timeout ends with it.
+    request(method, params, timeoutMs) {
       const id = `${sid}:${++nextId}`
       return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject })
+        const timer = timeoutMs ? setTimeout(() => { if (pending.delete(id)) reject(Object.assign(new Error(`timeout: ${method}`), { code: "timeout" })) }, timeoutMs) : undefined
+        pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v) }, reject: (e) => { clearTimeout(timer); reject(e) } })
         post({ jsonrpc: "2.0", id, method, params: { s: sid, ...(params || {}) } })
       })
     },

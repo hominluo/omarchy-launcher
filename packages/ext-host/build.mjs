@@ -41,15 +41,16 @@ const vendorPlugin = {
 await build({
   entryPoints: [path.join(here, "src/vendor-entry.cjs")],
   outfile: path.join(runtime, "vendor.js"),
+  absWorkingDir: path.resolve(here, "../.."),   // the bundle names its sources relative to this
   bundle: true,
   platform: "node",
   target: "node22",
   format: "cjs",
   minify: true,
   sourcemap: false,
-  legalComments: "none",
+  legalComments: "eof",
   define: { "process.env.NODE_ENV": '"production"' },
-  banner: { js: "/* Omarchy Launcher extension host vendor bundle: react 19.3.0, react-reconciler 0.34.0, scheduler (production builds, minified). Built by packages/ext-host/build.mjs; do not edit. */" },
+  banner: { js: "/* Omarchy Launcher extension host vendor bundle: react 19.3.0, react-reconciler 0.34.0, scheduler (production builds, minified; MIT, see THIRD_PARTY_NOTICES.md). Built by packages/ext-host/build.mjs; do not edit. */" },
   logLevel: check ? "warning" : "info",
   write: !check
 }).then((r) => { if (check) verify(r) })
@@ -57,13 +58,14 @@ await build({
 await build({
   entryPoints: [path.join(here, "src/index.ts")],
   outfile: path.join(runtime, "ext-host.js"),
+  absWorkingDir: path.resolve(here, "../.."),   // the bundle names its sources relative to this
   bundle: true,
   platform: "node",
   target: "node22",
   format: "cjs",
   sourcemap: "linked",
   minify: false,
-  legalComments: "none",
+  legalComments: "eof",
   plugins: [vendorPlugin],
   define: { "process.env.NODE_ENV": '"production"' },
   banner: { js: "#!/usr/bin/env node\n/* Omarchy Launcher extension host — built from packages/ext-host; do not edit. React lives in vendor.js. */" },

@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Bar button: a visible way in for anyone who forgot the shortcut. Left
@@ -23,15 +24,17 @@ BarWidget {
   readonly property var menubars: service && service.menubars ? service.menubars : []
   readonly property string focusText: service && service.focusActive ? String(service.focusRemaining) : ""
 
-  implicitWidth: button.implicitWidth + (focusLabel.visible ? focusLabel.implicitWidth + Style.space(4) : 0) + menubarRow.width
-  implicitHeight: button.implicitHeight
+  // Along the bar the parts follow each other: button, focus timer, menu-bar
+  // commands. On a left or right bar that direction is down.
+  readonly property real focusExtent: !focusLabel.visible ? 0
+    : (vertical ? focusLabel.implicitHeight : focusLabel.implicitWidth) + Style.space(4)
+  implicitWidth: vertical ? barSize : button.implicitWidth + focusExtent + menubarRow.implicitWidth
+  implicitHeight: vertical ? button.implicitHeight + focusExtent + menubarRow.implicitHeight : button.implicitHeight
 
   WidgetButton {
     id: button
-    anchors.left: parent.left
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
-    width: implicitWidth
+    width: root.vertical ? root.width : implicitWidth
+    height: root.vertical ? implicitHeight : root.height
     bar: root.bar
     text: String(root.setting("icon", "󱓞"))
     horizontalMargin: 7.5
@@ -46,11 +49,11 @@ BarWidget {
   }
 
   // One button per active extension menu-bar command; click opens its items.
-  Row {
+  Grid {
     id: menubarRow
-    anchors.left: focusLabel.visible ? focusLabel.right : button.right
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
+    x: root.vertical ? 0 : button.width + root.focusExtent
+    y: root.vertical ? button.height + root.focusExtent : 0
+    columns: root.vertical ? 1 : Math.max(1, root.menubars.length)
     spacing: 0
     Repeater {
       model: root.menubars.length
@@ -59,11 +62,12 @@ BarWidget {
         readonly property var mb: root.menubars[index] || ({})
         readonly property var iconSpec: mb.icon ? root.iconSpecOf(mb.icon) : null
         bar: root.bar
-        height: parent.height
-        text: (iconSpec && (iconSpec.kind === "glyph" || iconSpec.kind === "emoji" || iconSpec.kind === "raycast-icon") ? (iconSpec.kind === "raycast-icon" ? root.service.raycastGlyph(iconSpec.value) : iconSpec.value) : "󰑣") + (mb.title ? " " + mb.title : "")
+        width: root.vertical ? root.width : implicitWidth
+        height: root.vertical ? implicitHeight : root.height
+        text: (iconSpec && (iconSpec.kind === "glyph" || iconSpec.kind === "emoji" || iconSpec.kind === "raycast-icon") ? (iconSpec.kind === "raycast-icon" ? root.service.raycastGlyph(iconSpec.value) : iconSpec.value) : "󰑣") + (mb.title && !root.vertical ? " " + mb.title : "")
         fontFamily: bar ? bar.fontFamily : Style.font.family
         horizontalMargin: 6
-        tooltipText: String(mb.tooltip || "")
+        tooltipText: String(mb.tooltip || mb.title || "")
         dimmed: mb.isLoading === true
         onPressed: function(mouseButton) {
           if (!root.bar) return
@@ -87,10 +91,11 @@ BarWidget {
   Text {
     id: focusLabel
     visible: root.focusActive
-    anchors.left: button.right
-    anchors.verticalCenter: parent.verticalCenter
-    text: "󰔛 " + root.focusText
-    color: bar ? bar.barForeground : Color.foreground
+    x: root.vertical ? Math.round((root.width - width) / 2) : button.width
+    y: root.vertical ? button.height : Math.round((root.height - height) / 2)
+    horizontalAlignment: Text.AlignHCenter
+    text: root.vertical ? "󰔛\n" + root.focusText.replace(/:/g, "\n") : "󰔛 " + root.focusText
+    color: bar ? bar.barForeground : Commons.Color.foreground
     font.family: bar ? bar.fontFamily : Style.font.family
     font.pixelSize: Style.font.bodySmall
     textFormat: Text.PlainText

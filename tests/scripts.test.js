@@ -40,3 +40,13 @@ test("durations, interpreters, mac detection, ansi", () => {
   assert.equal(S.isMacOnly("a.sh", "osascript -e 'tell app'"), true)
   assert.equal(S.ansiToHtml("a\x1b[31mred\x1b[0m <b>"), 'a<span style="color:#cd3131">red</span> &lt;b&gt;')
 })
+
+test("only inline scripts that may run unasked refresh themselves", () => {
+  const header = (extra) => S.parseHeader("#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title X\n" + extra + "\necho hi")
+  assert.equal(S.refreshesItself(header("# @raycast.mode inline")), true)
+  assert.equal(S.refreshesItself(header("# @raycast.mode inline\n# @raycast.argument1 {\"type\":\"text\",\"optional\":true}")), true)
+  assert.equal(S.refreshesItself(header("# @raycast.mode inline\n# @raycast.needsConfirmation true")), false)
+  assert.equal(S.refreshesItself(header("# @raycast.mode inline\n# @raycast.argument1 {\"type\":\"text\"}")), false)
+  for (const mode of ["silent", "compact", "fullOutput"]) assert.equal(S.refreshesItself(header("# @raycast.mode " + mode)), false)
+  assert.equal(S.refreshesItself(null), false)
+})

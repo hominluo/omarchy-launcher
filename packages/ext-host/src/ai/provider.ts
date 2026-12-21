@@ -76,25 +76,62 @@ export async function* stream(messages: ChatMessage[], options: AskOptions = {})
   else yield* openai(messages, r.model, r.config, temp, options)
 }
 
-async function* sse(res: Response): AsyncGenerator<{ event: string; data: string }> {
+// A provider is configured by the user but its answer is still read under
+// limits: one unfinished event, and one whole response. Past either the read
+// stops with an error and the connection is closed, so a malformed or endless
+// body cannot fill the sidecar every extension shares.
+const MAX_EVENT = 1024 * 1024
+const MAX_RESPONSE = 64 * 1024 * 1024
+const MAX_ERROR_BODY = 4096
+
+async function* pieces(res: Response, separator: RegExp): AsyncGenerator<string> {
   if (!res.body) return
   const reader = (res.body as any).getReader()
   const decoder = new TextDecoder()
   let buffer = ""
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let idx: number
-    while ((idx = buffer.indexOf("\n\n")) >= 0) {
-      const chunk = buffer.slice(0, idx); buffer = buffer.slice(idx + 2)
-      let event = "message", data = ""
-      for (const line of chunk.split("\n")) {
-        if (line.startsWith("event:")) event = line.slice(6).trim()
-        else if (line.startsWith("data:")) data += (data ? "\n" : "") + line.slice(5).trim()
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return
+      total += value.byteLength
+      if (total > MAX_RESPONSE) throw new Error("AI provider response is too large")
+      buffer += decoder.decode(value, { stream: true })
+      let m: RegExpExecArray | null
+      while ((m = separator.exec(buffer))) {
+        const piece = buffer.slice(0, m.index)
+        buffer = buffer.slice(m.index + m[0].length)
+        yield piece
       }
-      if (data) yield { event, data }
+      if (buffer.length > MAX_EVENT) throw new Error("AI provider sent an event that is too large")
     }
+  } finally { reader.cancel().catch(() => {}) }
+}
+
+// The start of an error body, for the message; the rest is not read.
+async function errorText(res: Response): Promise<string> {
+  if (!res.body) return ""
+  const reader = (res.body as any).getReader()
+  const decoder = new TextDecoder()
+  let text = ""
+  try {
+    while (text.length < MAX_ERROR_BODY) {
+      const { done, value } = await reader.read()
+      if (done) break
+      text += decoder.decode(value.subarray(0, MAX_ERROR_BODY), { stream: true })
+    }
+  } catch {} finally { reader.cancel().catch(() => {}) }
+  return text.slice(0, 300)
+}
+
+async function* sse(res: Response): AsyncGenerator<{ event: string; data: string }> {
+  for await (const chunk of pieces(res, /\r?\n\r?\n/)) {
+    let event = "message", data = ""
+    for (const line of chunk.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim()
+      else if (line.startsWith("data:")) data += (data ? "\n" : "") + line.slice(5).trim()
+    }
+    if (data) yield { event, data }
   }
 }
 
@@ -108,11 +145,11 @@ async function* anthropic(messages: ChatMessage[], model: string, cfg: ProviderC
     headers: { "content-type": "application/json", "x-api-key": String(cfg.apiKey), "anthropic-version": "2023-06-01" },
     body: JSON.stringify(body)
   })
-  if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`)
+  if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${await errorText(res)}`)
   for await (const ev of sse(res)) {
     if (ev.event === "content_block_delta") {
       try { const d = JSON.parse(ev.data); if (d.delta && d.delta.type === "text_delta" && d.delta.text) yield String(d.delta.text) } catch {}
-    } else if (ev.event === "error") throw new Error("Anthropic stream error: " + ev.data)
+    } else if (ev.event === "error") throw new Error("Anthropic stream error: " + ev.data.slice(0, 300))
   }
 }
 
@@ -125,7 +162,7 @@ async function* openai(messages: ChatMessage[], model: string, cfg: ProviderConf
     headers: { "content-type": "application/json", "authorization": "Bearer " + String(cfg.apiKey || "") },
     body: JSON.stringify(body)
   })
-  if (!res.ok) throw new Error(`OpenAI-compatible API ${res.status}: ${(await res.text()).slice(0, 300)}`)
+  if (!res.ok) throw new Error(`OpenAI-compatible API ${res.status}: ${await errorText(res)}`)
   for await (const ev of sse(res)) {
     if (ev.data === "[DONE]") break
     try { const d = JSON.parse(ev.data); const t = d.choices && d.choices[0] && d.choices[0].delta && d.choices[0].delta.content; if (t) yield String(t) } catch {}
@@ -137,19 +174,13 @@ async function* ollama(messages: ChatMessage[], model: string, cfg: ProviderConf
   const body: any = { model, stream: true, messages: msgs }
   if (temp !== undefined) body.options = { temperature: temp }
   const res = await fetch((cfg.baseUrl || "http://localhost:11434").replace(/\/$/, "") + "/api/chat", { method: "POST", signal: options.signal, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
-  if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 300)}`)
-  const reader = (res.body as any).getReader()
-  const decoder = new TextDecoder()
-  let buffer = ""
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let idx: number
-    while ((idx = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, idx).trim(); buffer = buffer.slice(idx + 1)
-      if (!line) continue
-      try { const d = JSON.parse(line); if (d.message && d.message.content) yield String(d.message.content); if (d.done) return } catch {}
-    }
+  if (!res.ok) throw new Error(`Ollama ${res.status}: ${await errorText(res)}`)
+  for await (const piece of pieces(res, /\n/)) {
+    const line = piece.trim()
+    if (!line) continue
+    let d: any
+    try { d = JSON.parse(line) } catch { continue }
+    if (d.message && d.message.content) yield String(d.message.content)
+    if (d.done) return
   }
 }
