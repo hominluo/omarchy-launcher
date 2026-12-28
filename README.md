@@ -65,8 +65,9 @@ To keep the launcher without the button, move its entry from `bar.layout` to
 "plugins": [{ "id": "io.github.hominluo.launcher" }]
 ```
 
-Requires Omarchy 4.x with the Quickshell shell. Node.js 22+, git and
-esbuild only for extensions (`omarchy pkg add nodejs npm git esbuild`).
+Requires Omarchy 4.x with the Quickshell shell and its Lua Hyprland config.
+Node.js 22+, git and esbuild only for extensions
+(`omarchy pkg add nodejs npm git esbuild`).
 Remove it with `omarchy plugin remove io.github.hominluo.launcher`.
 
 ## The default page

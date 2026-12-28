@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.7 — 2026-12-27
+
+Window management works again on Hyprland 0.57 (#2). Thanks to @francojc for
+the report, the list of new dispatchers and the patch this is based on.
+
+- Hyprland now evaluates a dispatch as Lua, so every window action, the
+  actions in Switch Windows, an extension's `setWindowBounds` and Show Desktop
+  failed without a message. All of them use the Lua dispatchers. A Lua
+  Hyprland config, which is what Omarchy ships, is required.
+- Move to Workspace 1–9 never worked: the workspace number was not split from
+  the action's name.
+- A window action that fails says so in a notification.
+- Every step of an action names the window that had focus when it started.
+- Placements leave room for the titlebar Omarchy draws on floating windows. It
+  used to end up under the bar.
+- Placements on a monitor rotated by 90° use the right width and height.
+- Next Display and Previous Display keep the focus on the window they moved.
+- Move to Current Workspace in Switch Windows works on a named workspace.
+
 ## 1.0.6 — 2026-12-20
 
 Marketplace review fixes and Qt 6.12.

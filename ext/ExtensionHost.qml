@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "../lib/OAuthWaiters.js" as OAuthWaiters
+import "../lib/Hypr.js" as Hypr
 
 // Owns the Node sidecar that runs Raycast extensions (runtime/ext-host.js):
 // spawns it on first use, speaks NDJSON JSON-RPC over stdio, and turns its
@@ -538,16 +539,12 @@ Item {
     if (method === "wm.getDesktops") { var ws = []; try { ws = Hyprland.workspaces.values || [] } catch (e) {} return ws.map(function(w) { return { id: String(w.id), active: w.active === true, size: { width: 0, height: 0 }, screenId: w.monitor ? String(w.monitor.name) : "" } }) }
     if (method === "wm.setWindowBounds") {
       var b = p.bounds || {}
-      var addr = String(p.id || "")
-      // The address and every number land in a hyprctl batch line; only a
-      // window address and bounded integers may, never a second dispatcher.
-      if (!/^(0x)?[0-9a-fA-F]{1,16}$/.test(addr)) throw new Error("bad window id")
-      addr = "0x" + addr.replace(/^0x/, "").toLowerCase()
-      var n = function(v) { v = Math.round(Number(v)); if (!isFinite(v)) throw new Error("bad bounds"); return Math.max(-32768, Math.min(32768, v)) }
+      // lib/Hypr.js lets only a window address and bounded integers into the
+      // expressions, never a second dispatcher; it throws on anything else.
       var cmds = []
-      if (b.size) cmds.push("dispatch resizewindowpixel exact " + n(b.size.width) + " " + n(b.size.height) + ",address:" + addr)
-      if (b.position) cmds.push("dispatch movewindowpixel exact " + n(b.position.x) + " " + n(b.position.y) + ",address:" + addr)
-      if (cmds.length) Quickshell.execDetached(["hyprctl", "--batch", cmds.join("; ")])
+      if (b.size) cmds.push(Hypr.resizeWindow(p.id, b.size.width, b.size.height))
+      if (b.position) cmds.push(Hypr.moveWindow(p.id, b.position.x, b.position.y))
+      if (cmds.length) Quickshell.execDetached(Hypr.batchArgs(cmds))
       return { ok: true }
     }
     return null
