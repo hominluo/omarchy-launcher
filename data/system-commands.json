@@ -680,6 +680,6 @@
       "workspace",
       "hide windows"
     ],
-    "exec": "hyprctl dispatch workspace empty"
+    "exec": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"empty\" })'"
   }
 ]

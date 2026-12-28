@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import "../lib/Hypr.js" as Hypr
 
 // Switch Windows: every open Hyprland window, focus on Enter. Also feeds
 // root search with window rows for queries of two or more characters.
@@ -54,8 +55,8 @@ BuiltinHost {
       actions: { sections: [
         { actions: [ { id: "focus", title: "Switch to Window", icon: "󰖯", run: function(item) { self.focusWindow(item.data.address); return false } } ] },
         { actions: [
-          { id: "close", title: "Close Window", icon: "󰅖", style: "destructive", shortcut: { modifiers: ["ctrl"], key: "w", label: "⌃W" }, run: function(item) { self.dispatch("closewindow address:" + item.data.address); return true } },
-          { id: "float", title: "Toggle Floating", icon: "󰖯", run: function(item) { self.dispatch("togglefloating address:" + item.data.address); return false } },
+          { id: "close", title: "Close Window", icon: "󰅖", style: "destructive", shortcut: { modifiers: ["ctrl"], key: "w", label: "⌃W" }, run: function(item) { self.dispatch(Hypr.closeWindow(item.data.address)); return true } },
+          { id: "float", title: "Toggle Floating", icon: "󰖯", run: function(item) { self.dispatch(Hypr.toggleFloating(item.data.address)); return false } },
           { id: "here", title: "Move to Current Workspace", icon: "󰁍", run: function(item) { self.moveHere(item.data.address); return false } }
         ] }
       ] }
@@ -64,12 +65,12 @@ BuiltinHost {
 
   function dispatch(request) { try { Hyprland.dispatch(request) } catch (e) {} }
 
-  function focusWindow(address) { host.dispatch("focuswindow address:" + address) }
+  function focusWindow(address) { host.dispatch(Hypr.focusWindow(address)) }
 
   function moveHere(address) {
     var ws = ""
-    try { ws = Hyprland.focusedWorkspace ? String(Hyprland.focusedWorkspace.id) : "" } catch (e) {}
-    if (ws) host.dispatch("movetoworkspace " + ws + ",address:" + address)
+    try { ws = Hyprland.focusedWorkspace ? Hypr.workspace(Hyprland.focusedWorkspace.id, Hyprland.focusedWorkspace.name) : "" } catch (e) {}
+    if (ws) host.dispatch(Hypr.moveToWorkspace(address, ws))
     host.focusWindow(address)
   }
 
